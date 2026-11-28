@@ -64,9 +64,9 @@ public sealed partial class MainForm : Form
 
     readonly ModernCharacterList characterList = new ModernCharacterList();
     readonly ComboBox characterFilter = new ComboBox();
-    readonly Button[] filterButtons = new Button[]{new Button(),new Button(),new Button()};
+    readonly Button[] filterButtons = new Button[]{new PaletteButton(),new PaletteButton(),new PaletteButton()};
     readonly Label characterCountLabel = new Label();
-    readonly Button workshopNameButton = new Button();
+    readonly Button workshopNameButton = new PaletteButton();
     readonly TextBox searchBox = new TextBox();
     readonly Label savePathLabel = new Label();
     readonly Label saveStateLabel = new Label();
@@ -79,8 +79,8 @@ public sealed partial class MainForm : Form
     readonly Dictionary<string, TextBox> edits = new Dictionary<string, TextBox>();
     readonly Label statusText = new Label();
     readonly Label pendingLabel = new Label();
-    readonly Button applyPendingButton = new Button();
-    readonly Button discardPendingButton = new Button();
+    readonly Button applyPendingButton = new PaletteButton();
+    readonly Button discardPendingButton = new PaletteButton();
     byte[] committedPlain;
     bool pendingDangerous = false;
     bool suppressControlEvents = false;
@@ -89,32 +89,32 @@ public sealed partial class MainForm : Form
     byte[,] maxAllCharacterSnapshot;
     bool maxAllCharacterSnapshotActive = false;
 
-    readonly Button loadButton = new Button();
-    readonly Button refreshButton = new Button();
-    readonly Button guideButton = new Button();
-    readonly Button themeButton = new Button();
-    readonly Button overviewApplyButton = new Button();
-    readonly Button statsApplyButton = new Button();
-    readonly Button toggleButton = new Button();
-    readonly Button characterBulkButton = new Button();
-    readonly Button maxAllCharactersButton = new Button();
+    readonly Button loadButton = new PaletteButton();
+    readonly Button refreshButton = new PaletteButton();
+    readonly Button guideButton = new PaletteButton();
+    readonly Button themeButton = new PaletteButton();
+    readonly Button overviewApplyButton = new PaletteButton();
+    readonly Button statsApplyButton = new PaletteButton();
+    readonly Button toggleButton = new PaletteButton();
+    readonly Button characterBulkButton = new PaletteButton();
+    readonly Button maxAllCharactersButton = new PaletteButton();
     readonly Label characterBulkStatus = new Label();
-    readonly Button clearButton = new Button();
+    readonly Button clearButton = new PaletteButton();
     readonly Label balanceStateLabel = new Label();
     readonly Label balancePointsLabel = new Label();
-    readonly Button balanceCharacterButton = new Button();
-    readonly ComboBox weaponCombo = new ComboBox();
-    readonly ComboBox petCombo = new ComboBox();
+    readonly Button balanceCharacterButton = new PaletteButton();
+    readonly ComboBox weaponCombo = new PaletteComboBox();
+    readonly ComboBox petCombo = new PaletteComboBox();
     readonly Label weaponCurrentLabel = new Label();
     readonly Label petCurrentLabel = new Label();
-    readonly Button equipmentApplyButton = new Button();
-    readonly ComboBox normalProgressCombo = new ComboBox();
-    readonly ComboBox insaneProgressCombo = new ComboBox();
+    readonly Button equipmentApplyButton = new PaletteButton();
+    readonly ComboBox normalProgressCombo = new PaletteComboBox();
+    readonly ComboBox insaneProgressCombo = new PaletteComboBox();
     readonly CheckBox insaneUnlockedCheck = new CheckBox();
-    readonly ComboBox skullCombo = new ComboBox();
+    readonly ComboBox skullCombo = new PaletteComboBox();
     readonly CheckBox[] collectChecks = new CheckBox[8];
-    readonly Button progressApplyButton = new Button();
-    readonly Button insaneProgressApplyButton = new Button();
+    readonly Button progressApplyButton = new PaletteButton();
+    readonly Button insaneProgressApplyButton = new PaletteButton();
     readonly Label currentLevelOverrideLabel = new Label();
     readonly Label valueModeStateLabel = new Label();
     readonly Label valueModeRangeLabel = new Label();
@@ -134,7 +134,7 @@ public sealed partial class MainForm : Form
 
     public MainForm()
     {
-        Text = "Crasher Editor V1.4";
+        Text = "Crasher Editor V1.5";
         InitializeApplicationIcon();
         LoadThemePreference();
         SetThemeColors();
@@ -146,6 +146,7 @@ public sealed partial class MainForm : Form
         Font = new Font("Segoe UI", 9.0f);
         DoubleBuffered = true;
         BuildUi();
+        Shown+=delegate{ApplyNativePalette();};
         UpdateCharacterValueModeUi();
         ApplyTheme();
         PopulateList();

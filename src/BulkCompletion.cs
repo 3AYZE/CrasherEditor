@@ -4,7 +4,8 @@ using System.IO;
 public sealed class BulkCompletionOptions
 {
     public bool IncludeWorkshopSlots = true;
-    public bool MaxLevelAndStats = true;
+    public bool MaxLevelAndXp = true;
+    public bool MaxStats = true;
     public bool MaxConsumables = true;
     public bool GiveGold = true;
     public bool CompleteNormalAndInsane = true;
@@ -27,7 +28,7 @@ public static class BulkCompletion
         if(data.Length<RecordStart+TotalCharacters*RecordSize+4)
             throw new InvalidDataException("Castle Crashers save does not contain all expected character records.");
 
-        if(!options.MaxLevelAndStats && !options.MaxConsumables && !options.GiveGold &&
+        if(!options.MaxLevelAndXp && !options.MaxStats && !options.MaxConsumables && !options.GiveGold &&
            !options.CompleteNormalAndInsane && !options.UnlockCollections)
             throw new ArgumentException("Choose at least one bulk edit.");
 
@@ -40,10 +41,13 @@ public static class BulkCompletion
             byte[] before=new byte[RecordSize];
             Buffer.BlockCopy(data,o,before,0,RecordSize);
 
-            if(options.MaxLevelAndStats)
+            if(options.MaxLevelAndXp)
             {
                 data[o+0x01]=98;
                 CCSaveCrypto.WriteI32BE(data,o+0x02,Level99Xp);
+            }
+            if(options.MaxStats)
+            {
                 data[o+0x08]=25;
                 data[o+0x09]=25;
                 data[o+0x0A]=25;
@@ -89,5 +93,67 @@ public static class BulkCompletion
         }
 
         return changedCharacters;
+    }
+
+    public static bool ApplySingle(byte[] data,int slot,BulkCompletionOptions options)
+    {
+        if(data==null)throw new ArgumentNullException("data");
+        if(options==null)throw new ArgumentNullException("options");
+        if(slot<0||slot>=TotalCharacters)throw new ArgumentOutOfRangeException("slot");
+        if(options.UnlockCollections||(!options.IncludeWorkshopSlots&&slot>=OfficialCharacters))
+            throw new ArgumentException("Single-character options must not unlock collections or exclude the selected slot.");
+        byte[] candidate=(byte[])data.Clone();
+        Apply(candidate,options);
+        int o=RecordStart+slot*RecordSize;
+        bool changed=false;
+        for(int i=0;i<RecordSize;i++)if(data[o+i]!=candidate[o+i]){changed=true;break;}
+        if(changed)Buffer.BlockCopy(candidate,o,data,o,RecordSize);
+        return changed;
+    }
+}
+
+public static class FreshSaveArchive
+{
+    static bool Matches(byte[] a,byte[] b)
+    {
+        if(a==null||b==null||a.Length!=b.Length)return false;
+        for(int i=0;i<a.Length;i++)if(a[i]!=b[i])return false;
+        return true;
+    }
+    public static void RecoverMissing(string target,byte[] validated)
+    {
+        if(String.IsNullOrEmpty(target)||!String.Equals(Path.GetFileName(target),"cc_save.dat",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Invalid save path.");
+        if(validated==null||validated.Length==0)throw new ArgumentException("Missing validated save bytes.");
+        if(File.Exists(target))throw new IOException("A save already exists; restore from Save Management.");
+        string temp=target+".crasher_recover_"+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            using(FileStream f=new FileStream(temp,FileMode.CreateNew,FileAccess.Write,FileShare.None)){f.Write(validated,0,validated.Length);f.Flush(true);}
+            if(!Matches(File.ReadAllBytes(temp),validated))throw new IOException("Recovery verification failed.");
+            File.Move(temp,target); // Fails if a game/cloud process created the destination.
+        }
+        finally{if(File.Exists(temp))File.Delete(temp);}
+    }
+    public static string Archive(string source,byte[] expected)
+    {
+        if(String.IsNullOrEmpty(source)||!String.Equals(Path.GetFileName(source),"cc_save.dat",StringComparison.OrdinalIgnoreCase))
+            throw new InvalidOperationException("Select the original cc_save.dat first.");
+        if(expected==null||expected.Length==0||!Matches(File.ReadAllBytes(source),expected))
+            throw new IOException("Save changed on disk. Refresh and try again.");
+        string backup=source+".crasher_backup_fresh_"+DateTime.UtcNow.ToString("yyyyMMdd_HHmmss_fff",System.Globalization.CultureInfo.InvariantCulture)+"_"+Guid.NewGuid().ToString("N");
+        File.Move(source,backup);
+        try
+        {
+            if(!Matches(File.ReadAllBytes(backup),expected))
+                throw new IOException("Save changed during archive.");
+        }
+        catch(Exception ex)
+        {
+            try { if(!File.Exists(source))File.Move(backup,source); }
+            catch(Exception rollback) { throw new IOException("Archive could not be rolled back. Recover the save at: "+backup,rollback); }
+            if(File.Exists(backup))throw new IOException("Archive retained at: "+backup,ex);
+            throw new IOException("Start New Save cancelled; original restored.",ex);
+        }
+        return backup;
     }
 }

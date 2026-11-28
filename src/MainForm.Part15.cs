@@ -42,7 +42,7 @@ public sealed partial class MainForm : Form
         using(OpenFileDialog dialog=new OpenFileDialog())
         {
             dialog.Title="Select Castle Crashers cc_save.dat";
-            dialog.Filter="Castle Crashers save (cc_save.dat)|cc_save.dat|All files (*.*)|*.*";
+            dialog.Filter="Castle Crashers save or backup|cc_save.dat;cc_save.dat.crasher_backup_*|All files (*.*)|*.*";
             dialog.FileName="cc_save.dat";
             dialog.CheckFileExists=true;
             dialog.Multiselect=false;
@@ -50,15 +50,17 @@ public sealed partial class MainForm : Form
             if(dialog.ShowDialog()!=DialogResult.OK)return null;
 
             string path=Path.GetFullPath(dialog.FileName);
+            bool archive=Path.GetFileName(path).StartsWith("cc_save.dat.crasher_backup_",StringComparison.OrdinalIgnoreCase);
+            string target=archive?Path.Combine(Path.GetDirectoryName(path),"cc_save.dat"):path;
             ulong accountId;
             string pathProblem;
-            if(!TryGetSteamAccountIdFromPath(path,out accountId,out pathProblem))
+            if(!TryGetSteamAccountIdFromPath(target,out accountId,out pathProblem))
             {
                 Log("Save selection rejected: "+path+" :: "+pathProblem);
                 throw new InvalidOperationException(
                     pathProblem+
                     "\n\nSelect the original save at:\nSteam\\userdata\\<account>\\204360\\remote\\cc_save.dat"+
-                    "\n\nCrasher Editor V1.4 no longer scans the registry, Steam accounts, or running processes.");
+                    "\n\nCrasher Editor V1.5 no longer scans the registry, Steam accounts, or running processes.");
             }
 
             Log("Selected save: "+path);
@@ -66,7 +68,12 @@ public sealed partial class MainForm : Form
 
             try
             {
-                return OpenSpecificSave(path,accountId);
+                SaveSession validated=OpenSpecificSave(path,accountId);
+                if(!archive)return validated;
+                if(File.Exists(target))throw new IOException("Load cc_save.dat and restore the backup in Save Management.");
+                if(MessageBox.Show("Restore this backup as cc_save.dat? Close Castle Crashers and disable Steam Cloud first.","Restore backup",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes)return null;
+                FreshSaveArchive.RecoverMissing(target,validated.OriginalEncrypted);
+                validated.Path=target;validated.Modified=File.GetLastWriteTime(target);return validated;
             }
             catch(Exception ex)
             {
@@ -75,7 +82,7 @@ public sealed partial class MainForm : Form
                     "Crasher Editor could not validate this save.\n\n"+
                     ex.Message+
                     "\n\nAccount folder: "+accountId.ToString(CultureInfo.InvariantCulture)+
-                    "\nLog: "+Path.Combine(Path.GetTempPath(),"Crasher_Editor_V1.4.log"),ex);
+                    "\nLog: "+Path.Combine(Path.GetTempPath(),"Crasher_Editor_V1.5.log"),ex);
             }
         }
     }

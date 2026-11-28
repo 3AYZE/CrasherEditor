@@ -23,7 +23,8 @@ public sealed class ModernCharacterList : Control
     Color hover=Color.FromArgb(25,33,45),primary=Color.White,muted=Color.Silver;
     Color accent=Color.FromArgb(106,167,255),rail=Color.FromArgb(44,57,77);
     public event EventHandler SelectionChanged;
-    public int SelectedSlot { get { return selectedSlot<0?0:selectedSlot; } }
+    public Func<bool> BeforeSelectionChange;
+    public int SelectedSlot { get { return selectedSlot; } }
     int VisibleRows { get { return Math.Max(1,(Height-8)/RowHeight); } }
     int MaxTop { get { return Math.Max(0,rows.Count-VisibleRows); } }
 
@@ -40,11 +41,10 @@ public sealed class ModernCharacterList : Control
     public void SetEntries(List<Entry> entries,int preferred)
     {
         int prior=selectedSlot;
-        rows.Clear();if(entries!=null)rows.AddRange(entries);
+        rows.Clear();if(entries!=null)rows.AddRange(entries);hoverRow=-1;
         selectedSlot=-1;
         foreach(Entry e in rows)if(e.Slot==preferred){selectedSlot=preferred;break;}
         if(selectedSlot<0 && rows.Count>0)selectedSlot=rows[0].Slot;
-        if(rows.Count==0)selectedSlot=prior;
         topRow=Math.Max(0,Math.Min(MaxTop,topRow));
         EnsureVisible();Invalidate();
         if(selectedSlot!=prior && SelectionChanged!=null)SelectionChanged(this,EventArgs.Empty);
@@ -60,7 +60,7 @@ public sealed class ModernCharacterList : Control
     public bool SelectSlot(int slot)
     {
         if(!rows.Exists(delegate(Entry e){return e.Slot==slot;}))return false;
-        bool changed=selectedSlot!=slot;selectedSlot=slot;EnsureVisible();Invalidate();
+        bool changed=selectedSlot!=slot;if(changed&&BeforeSelectionChange!=null&&!BeforeSelectionChange())return false;selectedSlot=slot;EnsureVisible();Invalidate();
         if(changed&&SelectionChanged!=null)SelectionChanged(this,EventArgs.Empty);
         return true;
     }
