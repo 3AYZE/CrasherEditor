@@ -1,75 +1,68 @@
-name: Build Crasher Editor
-
+name: Build Crasher Editor V1.5
 on:
   push:
     branches: [main]
   pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
     steps:
-      - name: Checkout public source
-        uses: actions/checkout@v4
-
-      - name: Set up Python for the artwork icon resource
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-
-      - name: Generate multi-size Windows icon
-        run: python tools/build_icon.py
-
-      - name: Compile V1.4 Windows EXE
+      - name: Compile and run regression tests
         shell: cmd
-        run: call BUILD_CRASHER_EDITOR_V1_4.cmd
-
-      - name: Validate executable metadata and icon
+        run: call BUILD_CRASHER_EDITOR_V1_5.cmd
+      - name: Validate executable and checksum
         shell: pwsh
         run: |
-          $exe = (Resolve-Path 'Crasher Editor V1.4.exe').Path
+          $exe = (Resolve-Path 'Crasher Editor V1.5.exe').Path
           $meta = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-          if ($meta.FileVersion -ne '1.4.0.0') { throw "Unexpected file version: $($meta.FileVersion)" }
-          if ($meta.CompanyName -ne '3AZYE') { throw "Unexpected creator: $($meta.CompanyName)" }
+          if ($meta.FileVersion -ne '1.5.0.0') { throw 'Unexpected file version' }
+          if ($meta.CompanyName -ne '3AZYE') { throw 'Unexpected creator' }
           Add-Type -AssemblyName System.Drawing
           $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
-          if ($null -eq $icon) { throw "Embedded Windows executable icon is missing." }
+          if ($null -eq $icon) { throw 'Missing executable icon' }
           $icon.Dispose()
           $bytes = [IO.File]::ReadAllBytes('assets/CrasherEditor.ico')
-          if ([BitConverter]::ToUInt16($bytes, 4) -lt 6) { throw 'Multi-frame icon missing.' }
-          Write-Host 'EXE version, 3AZYE credit and embedded icon verified.'
-
-      - name: Create SHA-256 checksum
-        shell: pwsh
-        run: |
-          $hash = (Get-FileHash 'Crasher Editor V1.4.exe' -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  Crasher Editor V1.4.exe" | Set-Content -Encoding ascii SHA256SUMS.txt
-
-      - name: Upload tested artifact
-        uses: actions/upload-artifact@v4
+          if ([BitConverter]::ToUInt16($bytes, 4) -lt 6) { throw 'Missing multi-frame icon' }
+          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  Crasher Editor V1.5.exe" | Set-Content -Encoding ascii SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
         with:
-          name: Crasher-Editor-V1.4
+          name: Crasher-Editor-V1.5
           path: |
-            Crasher Editor V1.4.exe
+            Crasher Editor V1.5.exe
             SHA256SUMS.txt
           if-no-files-found: error
-
-      - name: Publish V1.4 release
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        shell: pwsh
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Crasher-Editor-V1.5
+      - name: Verify release assets
+        run: sha256sum -c SHA256SUMS.txt
+      - name: Publish V1.5 once
         env:
           GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        shell: bash
         run: |
-          $tag = 'v1.4'
-          $title = 'Crasher Editor V1.4'
-          $notes = 'Offline Castle Crashers save editor for Windows. Edit levels, stats, gold, items, progress, profile unlocks and 10 Workshop slots. Custom-slot labels stay separate from cc_save.dat. Includes backups, safer save writes, dark UI and a custom application icon. Close Castle Crashers before editing.'
-          if (gh release view $tag 2>$null) {
-            gh release edit $tag --title $title --target "${{ github.sha }}" --notes $notes
-            gh release upload $tag 'Crasher Editor V1.4.exe' SHA256SUMS.txt --clobber
-          } else {
-            gh release create $tag 'Crasher Editor V1.4.exe' SHA256SUMS.txt --title $title --target "${{ github.sha }}" --notes $notes
-          }
+          if gh release view v1.5 >/dev/null 2>&1; then
+            echo 'V1.5 already exists; leaving existing release untouched.'
+            exit 0
+          fi
+          gh release create v1.5 'Crasher Editor V1.5.exe' SHA256SUMS.txt --target "$RELEASE_COMMIT" --title 'Crasher Editor V1.5' --notes 'Simplified three-tab interface, MAX All across 42 slots, dark UI refinements, Start New Save and recovery, improved input validation and safer save writes.' --latest

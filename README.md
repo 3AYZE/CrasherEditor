@@ -1,26 +1,23 @@
-# Crasher Editor V1.4
+# Crasher Editor V1.5
 
-A free, offline **Castle Crashers save editor** for Windows, by **3AZYE**.
+A free, offline Castle Crashers save editor for Windows, by **3AZYE**.
+
+[Download the latest release](https://github.com/3AYZE/CrasherEditor/releases/latest)
 
 ## Features
-- Edit levels, XP, gold, stats, and consumables.
-- Change weapons, Animal Orbs, profile unlocks, and Normal/Insane progress.
-- Edit all 10 Workshop character slots and give them optional local names.
-- Restore automatic backups. Light and dark themes are included.
+- Edit character levels, XP, gold, combat stats, consumables, equipment and progress.
+- MAX & Complete All supports all 42 official and Workshop character slots.
+- Unlock profile collections and name Workshop slots locally.
+- Automatic backups, restoration, Start New Save, and dark/light themes.
 
-## How to use
-1. **Close Castle Crashers**, then select **Load Save**.
-2. Open your `cc_save.dat`. Example location:
+## Usage
+1. Close Castle Crashers.
+2. Select **Load Save** and open `cc_save.dat` from `Steam\userdata\<account>\204360\remote`.
+3. Edit values and select **Apply Changes**. A backup is created before writing.
 
-   ```text
-   C:\Program Files (x86)\Steam\userdata\123456789\204360\remote\cc_save.dat
-   ```
+Levels: 1–99. Combat stats: 1–25. Consumables: 0–9.
 
-   Replace `123456789` with your own Steam account folder number.
-3. Make your edits and click **Apply Changes**. The editor backs up the save before writing.
+Before starting a new save or restoring a backup, close the game and temporarily disable Steam Cloud for Castle Crashers. Workshop labels do not change game assignments.
 
-**Limits:** Levels 1–99, combat stats 1–25, consumables 0–9.
-
-**Workshop note:** Names are local labels, not automatic Steam assignments. Empty or unsubscribed custom slots retain their saved data.
-
-**Build from source:** Run `BUILD_CRASHER_EDITOR_V1_4.cmd` on Windows with .NET Framework 4.x.
+## Build
+Run `BUILD_CRASHER_EDITOR_V1_5.cmd` on Windows with .NET Framework 4.x and Python 3. The build runs regression tests.
