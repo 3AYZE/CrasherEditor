@@ -1,0 +1,87 @@
+name: Import and release verified V1.5
+on:
+  push:
+    branches: [release/v1.5-import]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: crasher-editor-v15-import
+  cancel-in-progress: false
+jobs:
+  import:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: transfer
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: release/v1.5
+          path: release
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify and apply exact final-polish source
+        shell: pwsh
+        run: |
+          python transfer/transfer/unpack.py
+          if ($LASTEXITCODE -ne 0) { throw 'Source transfer validation failed.' }
+          $pinned = Join-Path $env:RUNNER_TEMP 'cc-v15-pinned'
+          git -C release worktree add --detach $pinned 1eb974c1d7bc129c617e47d5f1ebb0e533a17109
+          if ($LASTEXITCODE -ne 0) { throw 'Pinned worktree failed.' }
+          $patch = Join-Path $env:RUNNER_TEMP 'cc-v15-patch/prepare_release.py'
+          python $patch $pinned (Join-Path $PWD 'release')
+          if ($LASTEXITCODE -ne 0) { throw 'Patch application failed.' }
+          Copy-Item -LiteralPath transfer/transfer/build.yml -Destination release/.github/workflows/build.yml
+          Copy-Item -LiteralPath transfer/transfer/package_release.ps1 -Destination release/tools/package_release.ps1
+      - name: Compile and run regression tests
+        working-directory: release
+        shell: cmd
+        run: call BUILD_CRASHER_EDITOR_V1_5.cmd
+      - name: Package and verify EXE and ZIP
+        working-directory: release
+        shell: pwsh
+        run: ./tools/package_release.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crasher-Editor-V1.5
+          path: |
+            release/dist/Crasher.Editor.V1.5.exe
+            release/dist/Crasher.Editor.V1.5.zip
+            release/dist/SHA256SUMS.txt
+          if-no-files-found: error
+      - name: Commit validated source and update branches
+        working-directory: release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          function Run-Git { & git @args; if ($LASTEXITCODE -ne 0) { throw "Git command failed: $($args -join ' ')" } }
+          $releaseHead = (Run-Git rev-parse HEAD).Trim()
+          if ($releaseHead -ne 'a8aa3b309fe27fb78a4c3f495a83ae1afcf50a54') { throw 'Unexpected release head.' }
+          Run-Git fetch origin main release/v1.5
+          if ((Run-Git rev-parse origin/main).Trim() -ne 'c200c193eb7c0191fda7b6c170b2b7bdfad39be9') { throw 'Main changed. Refusing to overwrite new work.' }
+          if ((Run-Git rev-parse origin/release/v1.5).Trim() -ne $releaseHead) { throw 'Release branch changed.' }
+          & gh release view v1.5 2>$null
+          if ($LASTEXITCODE -eq 0) { throw 'V1.5 already exists. Refusing to replace it.' }
+          Run-Git config user.name 'github-actions[bot]'
+          Run-Git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          Run-Git add -A -- src tests BUILD_CRASHER_EDITOR_V1_4.cmd BUILD_CRASHER_EDITOR_V1_5.cmd .github/workflows/build.yml tools/package_release.ps1
+          Run-Git diff --cached --check
+          Run-Git commit -m 'Release Crasher Editor V1.5 final polish'
+          Run-Git push --atomic origin HEAD:refs/heads/release/v1.5 HEAD:refs/heads/main
+          $commit = (Run-Git rev-parse HEAD).Trim()
+          "RELEASE_COMMIT=$commit" >> $env:GITHUB_ENV
+      - name: Publish verified release assets
+        working-directory: release/dist
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create v1.5 Crasher.Editor.V1.5.exe Crasher.Editor.V1.5.zip SHA256SUMS.txt --target $env:RELEASE_COMMIT --title 'Crasher Editor V1.5' --notes 'Three-tab interface, MAX All across 42 slots, dark UI, Start New Save and recovery, input validation and safer save writes.' --latest
+          if ($LASTEXITCODE -ne 0) { throw 'Release creation failed.' }
