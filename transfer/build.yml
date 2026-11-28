@@ -1,0 +1,55 @@
+name: Build Crasher Editor V1.5
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Compile and run regression tests
+        shell: cmd
+        run: call BUILD_CRASHER_EDITOR_V1_5.cmd
+      - name: Package and verify Windows release
+        shell: pwsh
+        run: ./tools/package_release.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Crasher-Editor-V1.5
+          path: |
+            dist/Crasher.Editor.V1.5.exe
+            dist/Crasher.Editor.V1.5.zip
+            dist/SHA256SUMS.txt
+          if-no-files-found: error
+  publish:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Crasher-Editor-V1.5
+      - name: Verify release assets
+        run: sha256sum -c SHA256SUMS.txt
+      - name: Publish V1.5 once
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_COMMIT: ${{ github.sha }}
+        shell: bash
+        run: |
+          if gh release view v1.5 >/dev/null 2>&1; then
+            echo 'V1.5 already exists; leaving existing release untouched.'
+            exit 0
+          fi
+          gh release create v1.5 Crasher.Editor.V1.5.exe Crasher.Editor.V1.5.zip SHA256SUMS.txt --target "$RELEASE_COMMIT" --title 'Crasher Editor V1.5' --notes 'Three-tab interface, MAX All across 42 slots, dark UI, Start New Save and recovery, input validation and safer save writes.' --latest
