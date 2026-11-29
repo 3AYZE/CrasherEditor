@@ -14,23 +14,23 @@ public sealed partial class MainForm : Form
         if (session == null)
         {
             characterBulkStatus.Text = "Load a save to manage characters";
-            characterBulkButton.Text = "Unlock All Characters";
+            characterBulkButton.Text = "Unlock All";
             StyleButton(characterBulkButton, Accent);
             characterBulkButton.Enabled = false;
-            maxAllCharactersButton.Text = "MAX All Characters";
-            StyleButton(maxAllCharactersButton, Good);
+            maxAllCharactersButton.Text = "Lock All";
+            StyleButton(maxAllCharactersButton, Danger);
             maxAllCharactersButton.Enabled = false;
             return;
         }
         int unlocked = CountUnlockedNormalCharacters();
         bool allUnlocked = unlocked == total;
-        characterBulkStatus.Text = unlocked.ToString(CultureInfo.InvariantCulture) + "/" + total.ToString(CultureInfo.InvariantCulture) + " unlockable  •  MAX = stats/items";
-        characterBulkButton.Text = allUnlocked ? "Lock All Characters" : "Unlock All Characters";
-        StyleButton(characterBulkButton, allUnlocked ? Danger : Accent);
-        characterBulkButton.Enabled = true;
-        maxAllCharactersButton.Text = maxAllCharacterSnapshotActive ? "Undo MAX All" : "MAX All Characters";
-        StyleButton(maxAllCharactersButton, maxAllCharacterSnapshotActive ? Warn : Good);
-        maxAllCharactersButton.Enabled = true;
+        characterBulkStatus.Text = unlocked.ToString(CultureInfo.InvariantCulture) + "/" + total.ToString(CultureInfo.InvariantCulture) + " unlockable characters";
+        characterBulkButton.Text = "Unlock All";
+        StyleButton(characterBulkButton, Accent);
+        characterBulkButton.Enabled = !allUnlocked;
+        maxAllCharactersButton.Text = "Lock All";
+        StyleButton(maxAllCharactersButton, Danger);
+        maxAllCharactersButton.Enabled = unlocked>0;
     }
 
     void ToggleAllCharactersSmart()
@@ -99,7 +99,7 @@ public sealed partial class MainForm : Form
     }
 
     void UnlockAllCharacters(){EnsureLoaded();int idx=SelectedIndex;for(int i=4;i<28;i++)session.Plain[CharacterOffset(i)]=0x80;PopulateList();SelectCharacter(idx);UpdateDetails();MarkPending("All normal characters unlocked",false);UpdateCharacterBulkControl();}
-    void LockAllCharacters(){EnsureLoaded();int idx=SelectedIndex;for(int i=4;i<28;i++)session.Plain[CharacterOffset(i)]=0x00;pendingDangerous=true;PopulateList();SelectCharacter(idx);UpdateDetails();MarkPending("All normal characters locked",true);UpdateCharacterBulkControl();}
+    void LockAllCharacters(){EnsureLoaded();if(!Confirm("Lock all 24 unlockable official characters? This removes earned unlocks from your local save."))return;int idx=SelectedIndex;for(int i=4;i<28;i++)session.Plain[CharacterOffset(i)]=0x00;pendingDangerous=true;PopulateList();SelectCharacter(idx);UpdateDetails();MarkPending("All normal characters locked",true);UpdateCharacterBulkControl();}
 
     void UnlockAllPets(){RunGlobalAction("Unlock all Animal Orbs in your profile?\n\nRestore Latest Backup is the recommended exact undo.",delegate{session.Plain[8]=0xFE;for(int i=9;i<=11;i++)session.Plain[i]=0xFF;},"Animal Orb collection unlock applied");}
     void UnlockAllWeapons(){RunGlobalAction("Unlock the weapon collection in your profile?\n\nRestore Latest Backup is the recommended exact undo.",delegate{for(int i=18;i<=30;i++)session.Plain[i]=0xFF;},"Weapon collection unlock applied");}
@@ -110,10 +110,10 @@ public sealed partial class MainForm : Form
     void LockAllWeapons(){RunGlobalAction("FORCE LOCK the weapon collection?\n\nThis is not an exact undo and may remove legitimately earned weapon unlocks. Use Restore Latest Backup for an exact return.",delegate{for(int i=18;i<=30;i++)session.Plain[i]=0x00;},"Weapon profile range force-locked");}
     void DisableKeyItems(){RunGlobalAction("Disable the Bow, Boomerang and Shovel profile state?\n\nThis is not an exact undo. Use Restore Latest Backup for an exact return.",delegate{session.Plain[12]=0x00;},"Bow, Boomerang and Shovel profile state cleared");}
 
-    void ForceLockEverything(){EnsureLoaded();for(int i=4;i<28;i++)session.Plain[CharacterOffset(i)]=0x00;for(int i=8;i<=11;i++)session.Plain[i]=0x00;session.Plain[12]=0x00;for(int i=18;i<=30;i++)session.Plain[i]=0x00;pendingDangerous=true;PopulateList();SelectCharacter(SelectedIndex);UpdateDetails();MarkPending("Force Lock All staged",true);}
+    void ForceLockEverything(){EnsureLoaded();if(!Confirm("Force lock all supported profile collections and character unlocks? This removes earned unlocks."))return;for(int i=4;i<28;i++)session.Plain[CharacterOffset(i)]=0x00;for(int i=8;i<=11;i++)session.Plain[i]=0x00;session.Plain[12]=0x00;for(int i=18;i<=30;i++)session.Plain[i]=0x00;pendingDangerous=true;PopulateList();SelectCharacter(SelectedIndex);UpdateDetails();MarkPending("Force Lock All staged",true);}
     void UnlockEverything(){RunGlobalAction("Apply every unlock action supported by this menu?\n\nThis includes normal character flags plus Animal Orb, key item, and weapon profile unlocks.\n\nUse Restore Latest Backup if you want to return.",delegate{for(int i=4;i<28;i++)session.Plain[CharacterOffset(i)]=0x80;session.Plain[8]=0xFE;for(int i=9;i<=11;i++)session.Plain[i]=0xFF;session.Plain[12]=0x4E;for(int i=18;i<=30;i++)session.Plain[i]=0xFF;},"All supported profile unlock operations applied");}
     void ResetAllUnlocks(){throw new InvalidOperationException("Reset All Unlocks is unavailable because clearing profile collection bytes cannot reliably reconstruct the player's legitimate previous state. Use Restore Latest Backup instead.");}
-    void RunGlobalAction(string confirmText,Action mutation,string success){EnsureLoaded();mutation();pendingDangerous=true;PopulateList();SelectCharacter(SelectedIndex);UpdateDetails();MarkPending(success+" staged",true);}
+    void RunGlobalAction(string confirmText,Action mutation,string success){EnsureLoaded();if(!Confirm(confirmText))return;mutation();pendingDangerous=true;PopulateList();SelectCharacter(SelectedIndex);UpdateDetails();MarkPending(success+" staged",true);}
     bool Confirm(string message){return MessageBox.Show(this,message,"Confirm",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes;}
     void RefreshUiAfterWrite(int idx){PopulateList();SelectCharacter(idx);UpdateDetails();RefreshBackups();UpdatePendingUi();}
 }

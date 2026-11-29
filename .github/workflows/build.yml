@@ -5,10 +5,8 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
-
 permissions:
   contents: read
-
 jobs:
   build:
     runs-on: windows-latest
@@ -20,27 +18,16 @@ jobs:
       - name: Compile and run regression tests
         shell: cmd
         run: call BUILD_CRASHER_EDITOR_V1_5.cmd
-      - name: Validate executable and checksum
+      - name: Package and verify Windows release
         shell: pwsh
-        run: |
-          $exe = (Resolve-Path 'Crasher Editor V1.5.exe').Path
-          $meta = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe)
-          if ($meta.FileVersion -ne '1.5.0.0') { throw 'Unexpected file version' }
-          if ($meta.CompanyName -ne '3AZYE') { throw 'Unexpected creator' }
-          Add-Type -AssemblyName System.Drawing
-          $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($exe)
-          if ($null -eq $icon) { throw 'Missing executable icon' }
-          $icon.Dispose()
-          $bytes = [IO.File]::ReadAllBytes('assets/CrasherEditor.ico')
-          if ([BitConverter]::ToUInt16($bytes, 4) -lt 6) { throw 'Missing multi-frame icon' }
-          $hash = (Get-FileHash $exe -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$hash  Crasher Editor V1.5.exe" | Set-Content -Encoding ascii SHA256SUMS.txt
+        run: ./tools/package_release.ps1
       - uses: actions/upload-artifact@v4
         with:
           name: Crasher-Editor-V1.5
           path: |
-            Crasher Editor V1.5.exe
-            SHA256SUMS.txt
+            dist/Crasher.Editor.V1.5.exe
+            dist/Crasher.Editor.V1.5.zip
+            dist/SHA256SUMS.txt
           if-no-files-found: error
   publish:
     needs: build
@@ -65,4 +52,4 @@ jobs:
             echo 'V1.5 already exists; leaving existing release untouched.'
             exit 0
           fi
-          gh release create v1.5 'Crasher Editor V1.5.exe' SHA256SUMS.txt --target "$RELEASE_COMMIT" --title 'Crasher Editor V1.5' --notes 'Simplified three-tab interface, MAX All across 42 slots, dark UI refinements, Start New Save and recovery, improved input validation and safer save writes.' --latest
+          gh release create v1.5 Crasher.Editor.V1.5.exe Crasher.Editor.V1.5.zip SHA256SUMS.txt --target "$RELEASE_COMMIT" --title 'Crasher Editor V1.5' --notes 'Three-tab interface, MAX All across 42 slots, dark UI, Start New Save and recovery, input validation and safer save writes.' --latest

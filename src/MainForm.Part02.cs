@@ -16,7 +16,7 @@ public sealed partial class MainForm : Form
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,280f)); layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f)); layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute,360f)); layout.RowStyles.Add(new RowStyle(SizeType.Percent,100f)); header.Controls.Add(layout);
         Panel brand = new Panel(); brand.Dock = DockStyle.Fill; brand.Margin = Padding.Empty; layout.Controls.Add(brand,0,0);
         Label title = new Label(); title.Text = "Crasher Editor"; title.ForeColor = HeaderText; title.Tag = "HeaderPrimary"; title.Font = new Font("Segoe UI Semibold",19.0f); title.AutoSize = true; title.Location = new Point(2,3); brand.Controls.Add(title);
-        Label creator = new Label(); creator.Text = "V1.4  •  Created by 3AZYE"; creator.ForeColor = HeaderMuted; creator.Tag = "HeaderMuted"; creator.AutoSize = true; creator.Location = new Point(4,42); brand.Controls.Add(creator);
+        Label creator = new Label(); creator.Text = "V1.5  •  Created by 3AZYE"; creator.ForeColor = HeaderMuted; creator.Tag = "HeaderMuted"; creator.AutoSize = true; creator.Location = new Point(4,42); brand.Controls.Add(creator);
         Panel savePanel = new Panel(); savePanel.Size = new Size(500,76); savePanel.Dock = DockStyle.Fill; savePanel.Margin = new Padding(10,0,12,0); layout.Controls.Add(savePanel,1,0);
         saveStateLabel.Text = "Not loaded"; saveStateLabel.ForeColor = HeaderText; saveStateLabel.Tag = "HeaderPrimary"; saveStateLabel.Font = new Font("Segoe UI Semibold",9.5f); saveStateLabel.AutoSize = false; saveStateLabel.Location = new Point(0,8); saveStateLabel.Size = new Size(500,22); saveStateLabel.Anchor = AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right; savePanel.Controls.Add(saveStateLabel);
         savePathLabel.Text = "No save selected"; savePathLabel.ForeColor = HeaderMuted; savePathLabel.Tag = "HeaderMuted"; savePathLabel.AutoEllipsis = true; savePathLabel.AutoSize = false; savePathLabel.Location = new Point(0,38); savePathLabel.Size = new Size(500,24); savePathLabel.Anchor = AnchorStyles.Top|AnchorStyles.Left|AnchorStyles.Right; savePanel.Controls.Add(savePathLabel);
@@ -48,10 +48,10 @@ public sealed partial class MainForm : Form
         characterCountLabel.Tag="MutedText";characterCountLabel.Dock=DockStyle.Fill;
         characterCountLabel.TextAlign=ContentAlignment.MiddleLeft;layout.Controls.Add(characterCountLabel,0,1);
         searchBox.Dock=DockStyle.Fill;searchBox.Margin=new Padding(0,6,0,7);
-        searchBox.TextChanged+=delegate{PopulateList();};layout.Controls.Add(searchBox,0,2);
+        searchBox.TextChanged+=delegate{SearchChanged();};layout.Controls.Add(searchBox,0,2);
         characterFilter.Items.AddRange(new object[]{"All","Official","Custom"});
         characterFilter.SelectedIndex=0;
-        characterFilter.SelectedIndexChanged+=delegate{PopulateList();UpdateFilterAppearance();};
+        characterFilter.SelectedIndexChanged+=delegate{FilterChanged();};
         TableLayoutPanel filters=new TableLayoutPanel();
         filters.Dock=DockStyle.Fill;filters.Padding=new Padding(0,3,0,3);filters.ColumnCount=3;
         for(int i=0;i<3;i++)
@@ -65,7 +65,7 @@ public sealed partial class MainForm : Form
         }
         layout.Controls.Add(filters,0,3);
         characterList.Dock=DockStyle.Fill;characterList.Margin=new Padding(0,5,0,0);
-        characterList.SelectionChanged+=delegate{UpdateDetails();};
+        characterList.BeforeSelectionChange=ResolveInvalidNavigation;characterList.SelectionChanged+=delegate{UpdateDetails();};
         layout.Controls.Add(characterList,0,4);
         Label foot=NewMutedLabel("Select a character to edit its save",0,0);
         foot.AutoSize=false;foot.Dock=DockStyle.Fill;foot.TextAlign=ContentAlignment.MiddleLeft;
@@ -86,8 +86,8 @@ public sealed partial class MainForm : Form
         }
     }
 
-    Control BuildTabs(){tabs.Dock=DockStyle.Fill;tabs.Font=new Font("Segoe UI Semibold",9.5f);tabs.Padding=new Point(16,6);tabs.Appearance=TabAppearance.FlatButtons;tabs.SizeMode=TabSizeMode.Fixed;tabs.ItemSize=new Size(124,34);tabs.BackColor=Canvas;tabs.Tag="Canvas";BuildOverviewTab();BuildStatsTab();BuildEquipmentTab();BuildProgressTab();BuildUnlockTab();BuildBackupsTab();return tabs;}
-    TabPage CreateTab(string text){TabPage page=new TabPage(text);page.BackColor=Canvas;page.ForeColor=TextPrimary;page.Tag="Canvas";page.Padding=Padding.Empty;page.AutoScroll=true;page.AutoScrollMinSize=new Size(850,0);tabs.TabPages.Add(page);return page;}
-    TableLayoutPanel CreatePageLayout(TabPage page){TableLayoutPanel layout=new TableLayoutPanel();layout.Dock=DockStyle.Top;layout.AutoSize=true;layout.AutoSizeMode=AutoSizeMode.GrowAndShrink;layout.MinimumSize=new Size(850,0);layout.Margin=Padding.Empty;layout.Padding=new Padding(14,16,14,16);layout.ColumnCount=1;layout.RowCount=0;layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f));page.Controls.Add(layout);return layout;}
+    Control BuildTabs(){tabs.Dock=DockStyle.Fill;tabs.Font=new Font("Segoe UI Semibold",9.5f);tabs.Padding=new Point(16,6);tabs.Appearance=TabAppearance.FlatButtons;tabs.SizeMode=TabSizeMode.Fixed;tabs.ItemSize=new Size(152,34);tabs.BackColor=Canvas;tabs.Tag="Canvas";BuildCharacterPage();BuildCompactProfilePage();BuildBackupsTab();return tabs;}
+    TabPage CreateTab(string text){TabPage page=new TabPage(text);page.BackColor=Canvas;page.ForeColor=TextPrimary;page.Tag="Canvas";page.Padding=Padding.Empty;page.AutoScroll=false;tabs.TabPages.Add(page);return page;}
+    TableLayoutPanel CreatePageLayout(TabPage page){TableLayoutPanel layout=new TableLayoutPanel();layout.Dock=DockStyle.Top;layout.AutoSize=true;layout.AutoSizeMode=AutoSizeMode.GrowAndShrink;layout.MinimumSize=new Size(850,0);layout.Margin=Padding.Empty;layout.Padding=new Padding(14,16,14,16);layout.ColumnCount=1;layout.RowCount=0;layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent,100f));page.Controls.Add(new PaletteScrollHost(layout));return layout;}
     void AddFullRow(TableLayoutPanel layout,Control control,int height){int row=layout.RowCount;layout.RowCount++;layout.RowStyles.Add(new RowStyle(SizeType.Absolute,height+14));control.Dock=DockStyle.Fill;control.Margin=new Padding(0,0,0,14);layout.Controls.Add(control,0,row);}
 }
